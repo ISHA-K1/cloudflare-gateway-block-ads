@@ -2,12 +2,6 @@ name: Block ads update
 
 on:
   workflow_dispatch:
-    inputs:
-      test_failure:
-        description: 'Test Telegram failure notification'
-        required: false
-        default: false
-        type: boolean
 
   schedule:
     - cron: '0 0 * * *'
@@ -26,12 +20,6 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-
-      - name: Test failure
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.test_failure }}
-        run: |
-          echo "Intentional error for RGR testing"
-          exit 1
 
       - name: Run the script
         env:
