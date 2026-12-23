@@ -2,6 +2,13 @@ name: Block ads update
 
 on:
   workflow_dispatch:
+    inputs:
+      test_failure:
+        description: 'Test Telegram failure notification'
+        required: false
+        default: false
+        type: boolean
+
   schedule:
     - cron: '0 0 * * *'
 
@@ -20,6 +27,12 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Test failure
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.test_failure }}
+        run: |
+          echo "Intentional error for RGR testing"
+          exit 1
+
       - name: Run the script
         env:
           API_TOKEN: ${{ secrets.API_TOKEN }}
@@ -29,3 +42,24 @@ jobs:
           bash -n block_ads.sh
           chmod +x block_ads.sh
           ./block_ads.sh
+
+      - name: Send Telegram notification on failure
+        if: failure()
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_TO: ${{ secrets.TELEGRAM_TO }}
+        run: |
+          TIMESTAMP=$(date -u '+%Y-%m-%d %H:%M:%S UTC')
+
+          MESSAGE="❌ Помилка синхронізації Cloudflare!
+          Репозиторій: ${GITHUB_REPOSITORY}
+          Гілка: ${GITHUB_REF_NAME}
+          Час: ${TIMESTAMP}
+          Журнал: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+
+          curl --fail --silent --show-error \
+            -X POST \
+            "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_TO}" \
+            --data-urlencode "text=${MESSAGE}" \
+            > /dev/null
